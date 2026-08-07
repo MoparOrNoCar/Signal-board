@@ -1,1 +1,62 @@
+name: Update signal dashboard
 
+# Runs the bot on a schedule and publishes dashboard.html to GitHub Pages,
+# so you always have a live URL with current data -- no manual re-run needed.
+on:
+  schedule:
+    # 21:00 UTC = 5:00pm ET (4:00pm during standard time). Runs Mon-Fri,
+    # roughly after US/Canadian markets close. Edit the "0 21" part to
+    # change the time -- cron is "minute hour day month weekday" in UTC.
+    - cron: '0 21 * * 1-5'
+  workflow_dispatch: {}   # lets you click "Run workflow" manually on GitHub any time
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repo
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install yfinance pandas
+
+      - name: Run signal bot
+        run: python signal_bot.py
+
+      - name: Prepare Pages folder
+        run: |
+          mkdir -p public
+          cp dashboard.html public/index.html
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./public
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
